@@ -10,7 +10,6 @@ pub(super) fn voice_endpoint(endpoint: &str) -> Result<Url, VoiceError> {
     if url.scheme() != "wss" || url.host_str().is_none() {
         return Err(VoiceError::InvalidEndpoint);
     }
-    // Preserve Discord media routing paths. Pathless wss URLs already default to "/".
     url.set_query(None);
     url.query_pairs_mut()
         .append_pair("v", &GATEWAY_VERSION.to_string())
