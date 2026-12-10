@@ -61,6 +61,7 @@ fn mock_packet_barriers_wait_for_target_without_blocking_other_channels() {
 fn endpoint_is_secure_and_pins_voice_gateway_v8() {
     let endpoint = voice_endpoint("voice.example.test:443").unwrap();
     assert_eq!(endpoint.scheme(), "wss");
+    assert_eq!(endpoint.path(), "/");
     assert!(
         endpoint
             .query_pairs()
@@ -72,6 +73,28 @@ fn endpoint_is_secure_and_pins_voice_gateway_v8() {
             .any(|(key, value)| key == "encoding" && value == "json")
     );
     assert!(voice_endpoint("ws://voice.example.test").is_err());
+}
+
+#[test]
+fn endpoint_preserves_media_routing_path() {
+    for (input, path) in [
+        (
+            "seas.discord.media:443/874233238808326148",
+            "/874233238808326148",
+        ),
+        (
+            "wss://seas.discord.media:443/874233238808326148/",
+            "/874233238808326148/",
+        ),
+        (
+            "wss://seas.discord.media:443/874233238808326148?v=9&encoding=other",
+            "/874233238808326148",
+        ),
+    ] {
+        let endpoint = voice_endpoint(input).unwrap();
+        assert_eq!(endpoint.path(), path);
+        assert_eq!(endpoint.query(), Some("v=8&encoding=json"));
+    }
 }
 
 #[tokio::test]
