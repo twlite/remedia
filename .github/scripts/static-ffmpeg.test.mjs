@@ -14,6 +14,40 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 const base = '--enable-static --disable-shared --enable-gpl --enable-version3 --disable-autodetect';
+
+for (const [file, expectedCaches] of [
+  ['platform.yaml', 2],
+  ['ci.yaml', 1],
+  ['deploy-docs.yaml', 1],
+]) {
+  test(`Rust cache namespaces include native inputs in ${file}`, () => {
+    const workflow = readFileSync(`.github/workflows/${file}`, 'utf8');
+    const caches = workflow.split(/- uses: Swatinem\/rust-cache@[^\n]+/).slice(1);
+
+    assert.equal(caches.length, expectedCaches, 'check every Cargo cache in this workflow');
+
+    for (const cache of caches) {
+      const inputs = cache.split(/\n      - /)[0];
+      const sharedKey = inputs.match(/^\s+shared-key:\s*(.+)$/m)?.[1];
+
+      assert.ok(sharedKey, 'native jobs share build artifacts between compatible jobs');
+      assert.ok(
+        sharedKey.includes('${{ steps.native-key.outputs.key }}'),
+        'native library changes must invalidate the Cargo restore namespace',
+      );
+
+      if (file === 'platform.yaml') {
+        assert.ok(
+          sharedKey.includes("${{ hashFiles('.github/scripts/patch-ffmpeg-sys-vulkan.mjs') }}"),
+          'binding patches must invalidate the Cargo restore namespace',
+        );
+      }
+
+      assert.doesNotMatch(inputs, /^\s+key:/m, 'rust-cache ignores key when shared-key is set');
+    }
+  });
+}
+
 for (const [name, configuration, expected] of [
   [
     'accepts the audio/TLS configuration',

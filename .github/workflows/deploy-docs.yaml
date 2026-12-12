@@ -69,8 +69,7 @@ jobs:
           key: ${{ steps.native-key.outputs.key }}
       - uses: Swatinem/rust-cache@v2.9.3
         with:
-          shared-key: docs-static-v2
-          key: native-${{ steps.native-key.outputs.key }}
+          shared-key: docs-static-${{ steps.native-key.outputs.key }}
       - name: Select the repository Rust toolchain
         run: rustup show active-toolchain
       - uses: pnpm/action-setup@v6.1.0

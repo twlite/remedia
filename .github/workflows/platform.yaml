@@ -105,8 +105,8 @@ jobs:
           key: ${{ steps.native-key.outputs.key }}
       - uses: Swatinem/rust-cache@v2.9.3
         with:
-          key: native-${{ steps.native-key.outputs.key }}-${{ hashFiles('.github/scripts/patch-ffmpeg-sys-vulkan.mjs') }}
-          shared-key: ${{ inputs.target }}-static-v2
+          # With shared-key set, rust-cache ignores key. Include native inputs in the restore namespace.
+          shared-key: native-${{ steps.native-key.outputs.key }}-${{ hashFiles('.github/scripts/patch-ffmpeg-sys-vulkan.mjs') }}
           cache-on-failure: true
       - name: Install pinned vcpkg and target-specific FFmpeg 9 (Windows)
         if: inputs.os == 'windows'
@@ -453,8 +453,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
         if: inputs.os != 'freebsd'
         with:
-          key: native-${{ steps.native-key.outputs.key }}-${{ hashFiles('.github/scripts/patch-ffmpeg-sys-vulkan.mjs') }}
-          shared-key: ${{ inputs.target }}-static-v2
+          # With shared-key set, rust-cache ignores key. Include native inputs in the restore namespace.
+          shared-key: native-${{ steps.native-key.outputs.key }}-${{ hashFiles('.github/scripts/patch-ffmpeg-sys-vulkan.mjs') }}
           cache-on-failure: true
       - name: Install pinned vcpkg and target-specific FFmpeg 9 (Windows)
         if: inputs.os == 'windows'
