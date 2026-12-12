@@ -70,6 +70,37 @@ try {
 }
 ```
 
+### Duration and crossfade
+
+A Readable can have a known duration. Remedia passes its encoded bytes to FFmpeg, which reads
+stream or container metadata. For example, MP3 Xing frame counts and WebM duration headers can
+provide a duration without seeking. Decrypting audio does not itself remove that information;
+the decrypted byte stream must still include the media headers.
+
+Some inputs need more information. An MP3 without a frame-count header may need the total encoded
+size for a bitrate estimate. An Ogg stream may need its final granule position. A generic Readable
+provides neither a reliable total byte size nor random access to the end. Remedia does not infer
+size from buffered bytes, a stream's path, or properties on an upstream HTTP response. Transforms
+can change the size, and queued bytes do not describe the complete source. In those cases
+`durationMs` remains `null`.
+
+The bundled FFmpeg build fixes a signed-size check that otherwise discards valid MP3 Xing
+durations on non-seekable inputs. This fix needs a rebuilt native addon or server; TypeScript-only
+updates cannot change FFmpeg probing.
+
+The session records duration when opening or replacing a source. Packet timestamps update playback
+position; they do not by themselves establish a total duration. The tested MP3 and Ogg inputs
+without initial duration metadata do not reveal a usable total later during forward-only reads.
+Learning their final length at EOF would be too late to prepare and overlap audio already submitted.
+
+Known-duration Readables use the normal end-based crossfade schedule. When duration is unavailable,
+Remedia does not emit an end-based `prepareRequested` event or overlap a manually staged source.
+Playback completes normally at EOF. Existing read-ahead and compressed-packet history are bounded
+and do not retain a full outgoing fade window. EOF can therefore arrive after most of the final
+audio has already been submitted. Supporting an EOF-based overlap would require a separate design
+for outgoing buffering and its latency, cancellation and passthrough trade-offs. Remedia does not
+read an entire track or ask for application duration hints to hide this limitation.
+
 ### Backpressure and memory
 
 The native queue is capped at 512 KiB of pending bytes per stream. Writes wait

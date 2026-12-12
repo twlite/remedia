@@ -315,6 +315,38 @@ export class DiscordSession<Metadata = unknown> extends RemediaEventEmitter<
     );
   }
 
+  /**
+   * Effective crossfade settings from the native playback session.
+   * @returns Resolved settings, or null when disabled or before voice connection creates playback.
+   */
+  get crossfade(): Required<CrossfadeOptions> | null {
+    return this.#playback?.crossfade ?? null;
+  }
+
+  /**
+   * Effective fallback-seeking setting from native playback.
+   * @returns False when disabled or before voice connection creates playback.
+   */
+  get fallbackSeeking(): boolean {
+    return this.#playback?.fallbackSeeking ?? false;
+  }
+
+  /**
+   * Current native processing path.
+   * @returns Passthrough or transcoding, or null before a processing path is known.
+   */
+  get processingMode(): 'passthrough' | 'transcoding' | null {
+    return this.#playback?.processingMode ?? null;
+  }
+
+  /**
+   * Selected source metadata, including the incoming source after crossfade promotion.
+   * @returns A detached metadata object, or null before a source is opened.
+   */
+  get sourceInfo(): AudioStreamInfo | null {
+    return this.#playback?.sourceInfo ?? null;
+  }
+
   /** Source duration in milliseconds, or null when unknown. */
   get durationMs(): number | null {
     return this.#playback?.durationMs ?? null;

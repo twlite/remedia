@@ -60,6 +60,13 @@ const { curve, curves } = client.nodes[0]!.capabilities!.crossfade;
 
 Embedded nodes always support both curves.
 
+After connection, `session.snapshot.crossfade` reports the effective native session settings,
+including resolved duration, preparation lead and curve. It is `null` when crossfade is disabled.
+Embedded sessions report the same shape as remote sessions; remote defaults may come from the
+server's policy. Read this value in `prepareRequested` handlers when checking whether the
+current session can stage a source. It describes the configured session, rather than the original
+creation options.
+
 ## Stage the next queue entry
 
 The example assumes an initialized client and an already selected node that supports crossfade:

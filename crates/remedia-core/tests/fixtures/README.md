@@ -2,6 +2,13 @@
 
 Small generated fixtures. None contains third-party audio.
 
+- `generated-tone-xing.mp3` prepends a metadata-only 104-byte MPEG-2 Layer III frame to
+  `generated-tone.mp3`. It uses the same four-byte frame header, zeros for side information,
+  and a `Xing` header at offset 13 with flags 3, frame count 12, and byte count 1358
+  (all integers are big-endian). The remaining bytes are zero. The frame count describes
+  12 audio frames of 576 samples at 22050 Hz. It tests header duration on forward-only input;
+  the original has no duration header and needs a known input size for bitrate estimation.
+
 - `generated-*.ogg`, `generated-tone.mp3`: synthetic streams used by the playback tests.
   `generated-opus-passthrough-long.ogg` repeats the packets of `generated-opus-passthrough.ogg`
   four times (`python3 benchmarks/make_opus_fixture.py IN OUT --loops 4`); like the original it has

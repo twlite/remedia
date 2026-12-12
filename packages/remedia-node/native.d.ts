@@ -111,6 +111,12 @@ export declare class NativeRemedia {
    */
   playbackConfigureCrossfade(playbackId: string, enabled: boolean, durationMs: number, prepareBeforeMs: number, curve?: string | undefined | null): void
   /**
+   * Read effective core crossfade settings, or null when disabled.
+   * @param playbackId - Standalone or voice-bound session identity.
+   * @returns Validated settings; rejects an unknown or disposed session.
+   */
+  playbackCrossfadeConfig(playbackId: string): NativeCrossfadeConfig | null
+  /**
    * Allow or forbid fallback seeking, which replaces the active source when its decoder cannot
    * seek. It is off by default and may be changed at any time.
    */
@@ -183,6 +189,18 @@ export declare class NativeRemedia {
   playbackState(playbackId: string): string
   /** Source media, filtered output submission, and output-reported played positions. */
   playbackPosition(playbackId: string): NativePlaybackPosition
+  /**
+   * Current processing path, or null before it is known.
+   * @param playbackId - Standalone or voice-bound session identity.
+   * @returns `passthrough`, `transcoding`, or null; rejects an unknown session.
+   */
+  playbackProcessingMode(playbackId: string): string | null
+  /**
+   * Current selected source, including crossfade promotion, or null before media is opened.
+   * @param playbackId - Standalone or voice-bound session identity.
+   * @returns Source metadata; rejects an unknown session.
+   */
+  playbackInfo(playbackId: string): NativeStreamInfo | null
   /** Known media duration in milliseconds. */
   playbackDurationMs(playbackId: string): number | null
   /** Latest decoder, resampler, output, or worker failure. */
@@ -227,6 +245,16 @@ export interface NativeAudioChunk {
   samplesPerChannel: number
   /** Media duration excluding padding. */
   mediaSamplesPerChannel: number
+}
+
+/** Effective crossfade settings read from the core playback session. */
+export interface NativeCrossfadeConfig {
+  /** Overlap length in milliseconds. */
+  durationMs: number
+  /** Preparation lead before overlap, in milliseconds. */
+  prepareBeforeMs: number
+  /** Mixing curve, either `equalPower` or `adaptive`. */
+  curve: string
 }
 
 /** One ordered event emitted by the native staged-source worker. */

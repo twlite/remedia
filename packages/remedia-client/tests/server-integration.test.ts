@@ -7,6 +7,8 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RemoteNodeAdapter, RemoteNodeEvent } from '../lib/remote-node.js';
+import { Remedia } from '@remedia/node';
+import type { SessionCrossfadeOptions } from '../lib/types.js';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 const fixture = resolve(repositoryRoot, 'crates/remedia-core/tests/fixtures/generated-tone.mp3');
@@ -123,6 +125,30 @@ describe('SDK against the Rust WebSocket server', () => {
           curve: 'equalPower',
           curves: ['equalPower', 'adaptive'],
         });
+
+        const embedded = await Remedia.create();
+        try {
+          const configurations: Array<SessionCrossfadeOptions | false | undefined> = [
+            undefined,
+            false,
+            { enabled: true },
+            { enabled: true, durationMs: 1000, prepareBeforeMs: 5000, curve: 'adaptive' },
+          ];
+          for (const options of configurations) {
+            const local = embedded.createPlaybackSession();
+            local.configureCrossfade(options ?? false);
+            await node.createGuild(guildId, options);
+            const remote = await node.playerState(guildId);
+            expect(remote.crossfade).toEqual(local.crossfade);
+            expect(remote.fallbackSeeking).toBe(local.fallbackSeeking);
+            expect(remote.processingMode).toBe(local.processingMode);
+            expect(remote.source).toEqual(local.sourceInfo);
+            await local.dispose();
+            await node.destroyGuild(guildId);
+          }
+        } finally {
+          await embedded.close();
+        }
       }
       const guild = await node.createGuild(
         guildId,

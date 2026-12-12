@@ -249,6 +249,22 @@ export class PlaybackSession<Metadata = unknown> extends RemediaEventEmitter<
   }
 
   /**
+   * Effective native crossfade settings, or null when disabled. Read after configuration succeeds.
+   * @returns A detached settings object with defaults resolved by the session.
+   */
+  get crossfade(): Required<CrossfadeOptions> | null {
+    const config = this.#native.playbackCrossfadeConfig(this.#playbackId);
+
+    if (!config) return null;
+
+    if (config.curve !== 'equalPower' && config.curve !== 'adaptive') {
+      throw new Error(`unsupported native crossfade curve: ${config.curve}`);
+    }
+
+    return { enabled: true, ...config, curve: config.curve };
+  }
+
+  /**
    * Whether fallback seeking is enabled; it is off by default.
    * @returns True when a seek the active decoder cannot perform may be served by a replacement source.
    */
@@ -429,6 +445,28 @@ export class PlaybackSession<Metadata = unknown> extends RemediaEventEmitter<
       submittedMs: position.submittedMs,
       playedMs: position.playedMs ?? null,
     };
+  }
+
+  /**
+   * Current native processing path.
+   * @returns Passthrough or transcoding, or null before a processing path is known.
+   */
+  get processingMode(): 'passthrough' | 'transcoding' | null {
+    const mode = this.#native.playbackProcessingMode(this.#playbackId);
+
+    if (mode == null || mode === 'passthrough' || mode === 'transcoding') return mode ?? null;
+
+    throw new Error(`unsupported native processing mode: ${mode}`);
+  }
+
+  /**
+   * Selected source metadata, including the incoming source after crossfade promotion.
+   * @returns A detached metadata object, or null before a source is opened.
+   */
+  get sourceInfo(): AudioStreamInfo | null {
+    const info = this.#native.playbackInfo(this.#playbackId);
+
+    return info ? toStreamInfo(info) : null;
   }
 
   /** Source duration in milliseconds, or null when unknown. */

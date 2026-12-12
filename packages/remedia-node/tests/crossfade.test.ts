@@ -1,7 +1,7 @@
 import { once } from 'node:events';
 import { Readable } from 'node:stream';
 import { expect, it } from 'vitest';
-import { Remedia } from '../lib/index.js';
+import { Remedia, type CrossfadeOptions } from '../lib/index.js';
 import { createHeldAudioServer, makeWave } from './helpers.js';
 
 it.each(['equalPower', 'adaptive'] as const)(
@@ -61,11 +61,28 @@ it('defaults to equalPower and rejects unsupported curves', async () => {
   const engine = await Remedia.create();
   try {
     const session = engine.createPlaybackSession();
+    expect(session.crossfade).toBeNull();
     expect(() => session.configureCrossfade({ enabled: true, curve: 'linear' as never })).toThrow(
       /equalPower or adaptive/,
     );
     expect(() => session.configureCrossfade({ enabled: true, curve: 'adaptive' })).not.toThrow();
     expect(() => session.configureCrossfade({ enabled: true })).not.toThrow();
+    expect(session.crossfade).toEqual({
+      enabled: true,
+      durationMs: 5000,
+      prepareBeforeMs: 30000,
+      curve: 'equalPower',
+    });
+    const options: CrossfadeOptions = { enabled: true, durationMs: 1000, curve: 'adaptive' };
+    session.configureCrossfade(options);
+    const effective = session.crossfade;
+    expect(effective).toEqual({ ...options, prepareBeforeMs: 30000 });
+    options.durationMs = 2000;
+    expect(session.crossfade).toEqual(effective);
+    expect(() => session.configureCrossfade({ enabled: true, durationMs: 1 })).toThrow();
+    expect(session.crossfade).toEqual(effective);
+    session.configureCrossfade(false);
+    expect(session.crossfade).toBeNull();
   } finally {
     await engine.close();
   }

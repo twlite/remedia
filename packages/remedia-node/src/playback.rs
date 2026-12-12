@@ -4,15 +4,16 @@ use napi::bindgen_prelude::Status;
 use napi_derive::napi;
 use remedia_core::{
     CrossfadeConfig, CrossfadeCurve, CrossfadeEvent, MediaPositionAccuracy, NullOutput,
-    OpusEncoderOutput, PlaybackError, PlaybackSession, StageIdentity, StageSnapshot, StageState,
+    OpusEncoderOutput, PlaybackError, PlaybackProcessingMode, PlaybackSession, StageIdentity,
+    StageSnapshot, StageState,
 };
 use remedia_discord::ConnectionState;
 
 use crate::native::NativeRemedia;
 use crate::runtime::{PlaybackEntry, lock, run_blocking};
 use crate::types::{
-    NativeCrossfadeEvent, NativeMediaSource, NativePlaybackPosition, NativeSeekOutcome,
-    NativeStageIdentity, NativeStageSnapshot, NativeStreamInfo,
+    NativeCrossfadeConfig, NativeCrossfadeEvent, NativeMediaSource, NativePlaybackPosition,
+    NativeSeekOutcome, NativeStageIdentity, NativeStageSnapshot, NativeStreamInfo,
 };
 use crate::util::{
     duration_from_millis, duration_millis, napi_error, native_stream_info, parse_source,
@@ -153,6 +154,26 @@ impl NativeRemedia {
         session
             .configure_crossfade(config)
             .map_err(|error| playback_error("could not configure crossfade", error))
+    }
+
+    /// Read effective core crossfade settings, or null when disabled.
+    /// @param playbackId - Standalone or voice-bound session identity.
+    /// @returns Validated settings; rejects an unknown or disposed session.
+    #[napi]
+    pub fn playback_crossfade_config(
+        &self,
+        playback_id: String,
+    ) -> napi::Result<Option<NativeCrossfadeConfig>> {
+        Ok(self
+            .inner
+            .playback(&playback_id)?
+            .session
+            .crossfade_config()
+            .map(|config| NativeCrossfadeConfig {
+                duration_ms: config.duration_ms,
+                prepare_before_ms: config.prepare_before_ms,
+                curve: config.curve.as_str().to_owned(),
+            }))
     }
 
     /// Allow or forbid fallback seeking, which replaces the active source when its decoder cannot
@@ -521,6 +542,38 @@ impl NativeRemedia {
             submitted_ms: duration_millis(position.submitted),
             played_ms: position.played.map(duration_millis),
         })
+    }
+
+    /// Current processing path, or null before it is known.
+    /// @param playbackId - Standalone or voice-bound session identity.
+    /// @returns `passthrough`, `transcoding`, or null; rejects an unknown session.
+    #[napi]
+    pub fn playback_processing_mode(&self, playback_id: String) -> napi::Result<Option<String>> {
+        Ok(self
+            .inner
+            .playback(&playback_id)?
+            .session
+            .processing_mode()
+            .map(|mode| {
+                match mode {
+                    PlaybackProcessingMode::Passthrough => "passthrough",
+                    PlaybackProcessingMode::Transcoding => "transcoding",
+                }
+                .to_owned()
+            }))
+    }
+
+    /// Current selected source, including crossfade promotion, or null before media is opened.
+    /// @param playbackId - Standalone or voice-bound session identity.
+    /// @returns Source metadata; rejects an unknown session.
+    #[napi]
+    pub fn playback_info(&self, playback_id: String) -> napi::Result<Option<NativeStreamInfo>> {
+        Ok(self
+            .inner
+            .playback(&playback_id)?
+            .session
+            .info()
+            .map(native_stream_info))
     }
 
     /// Known media duration in milliseconds.

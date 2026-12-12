@@ -2064,7 +2064,9 @@ function parsePlaybackSnapshot(value: Record<string, unknown>, nodeId: string): 
     },
     durationMs: nullableNumber(value.durationMs),
     source: isRecord(value.source) ? toStreamInfo(value.source, nodeId) : null,
-    ...(value.fallbackSeeking === true ? { fallbackSeeking: true } : {}),
+    ...(typeof value.fallbackSeeking === 'boolean'
+      ? { fallbackSeeking: value.fallbackSeeking }
+      : {}),
     ...(isRecord(value.crossfade) &&
     value.crossfade.enabled === true &&
     Number.isSafeInteger(value.crossfade.durationMs) &&

@@ -25,6 +25,10 @@ import type { GuildBackend, GuildBackendEvents, NodeAdapter } from './adapters.j
 import { estimateTempoFactor } from './tempo-factor.js';
 
 interface EmbeddedPlayback extends EventEmitterType {
+  readonly crossfade: Exclude<PlaybackSnapshot['crossfade'], undefined>;
+  readonly fallbackSeeking: boolean;
+  readonly processingMode: PlaybackSnapshot['processingMode'];
+  readonly sourceInfo: AudioStreamInfo | null;
   readonly state: PlaybackState;
   readonly position: PlaybackPosition;
   readonly durationMs: number | null;
@@ -296,6 +300,10 @@ class EmbeddedGuildBackend extends RemediaEventEmitter<GuildBackendEvents> imple
       ...this.#snapshot,
       state: this.state,
       generation: this.#generation,
+      crossfade: this.#session.crossfade,
+      fallbackSeeking: this.#session.fallbackSeeking,
+      processingMode: this.#session.processingMode,
+      source: this.#session.sourceInfo,
       position: this.position,
       durationMs: this.durationMs,
       filterGraph: this.filterGraph,

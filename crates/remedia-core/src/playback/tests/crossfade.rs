@@ -2,6 +2,60 @@ use super::*;
 use crate::CrossfadeCurve;
 
 #[test]
+fn unknown_duration_stream_completes_without_promoting_a_ready_stage() {
+    use super::super::{CrossfadeConfig, CrossfadeEvent, StageIdentity, StageState};
+
+    let bytes = include_bytes!("../../../tests/fixtures/generated-tone.mp3");
+    let (source, writer) = InputSource::byte_stream(4096).unwrap();
+    writer.write(bytes).unwrap();
+    writer.finish().unwrap();
+    let session = PlaybackSession::new();
+    session
+        .configure_crossfade(Some(CrossfadeConfig::new(1000, 5000).unwrap()))
+        .unwrap();
+    let (output, gate) = GateOutput::new();
+
+    let info = session.play(source, output).unwrap();
+    assert_eq!(info.duration, None);
+    assert!(gate.wait_for_calls(1));
+
+    let incoming = TempWave::constant(144_000, 4096);
+    session
+        .stage_next(
+            incoming.source(),
+            StageIdentity {
+                expected_generation: session.source_generation(),
+                entry_id: "next".to_owned(),
+                queue_revision: 1,
+                source_revision: 0,
+            },
+        )
+        .unwrap();
+    let deadline = Instant::now() + TEST_TIMEOUT;
+    while !session
+        .staged_source()
+        .is_some_and(|stage| stage.state == StageState::Ready)
+    {
+        assert!(Instant::now() < deadline, "stage did not become ready");
+        thread::sleep(Duration::from_millis(1));
+    }
+
+    gate.release(usize::MAX);
+    assert_eq!(session.wait(), PlaybackState::Completed);
+    assert_eq!(session.source_generation(), 1);
+    assert_eq!(session.duration(), None);
+    assert!(session.position().submitted > Duration::ZERO);
+    assert!(gate.snapshot().finished);
+    assert!(
+        !session.take_crossfade_events().iter().any(|event| matches!(
+            event,
+            CrossfadeEvent::PrepareRequested { .. } | CrossfadeEvent::TransitionStarted { .. }
+        ))
+    );
+    session.stop().unwrap();
+}
+
+#[test]
 #[ignore = "continuous promotion resource audit; run alone with --ignored --nocapture"]
 fn resource_audit_continuous_promotions_preserve_timeline_and_release_stages() {
     use super::super::{CrossfadeConfig, CrossfadeEvent, StageIdentity, StageState};

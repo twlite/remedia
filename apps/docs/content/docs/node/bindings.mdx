@@ -126,9 +126,22 @@ It is off by default and can be changed at any time; the next seek reads it. `Di
 | `configureCrossfade(options)`                              | Configure an idle standalone playback session. `curve` is `equalPower` (default) or `adaptive`. Discord sessions use creation options. |
 | `stageNext(source, options)`, `clearStage()`               | Prepare or cancel the next source.                                                                                                     |
 | `stagedSource`                                             | Staging snapshot getter. The client SDK instead exposes `stagedSource()`.                                                              |
+| `crossfade`                                                | Effective native settings with all defaults resolved, or `null` when disabled.                                                         |
+| `processingMode`, `sourceInfo`                             | Current native processing path and selected source metadata, including crossfade promotion. Both are `null` before available.          |
 | `dispose()`                                                | Release the session.                                                                                                                   |
 
 Discord sessions also expose `connect()`, `disconnect()`, `move()`, `setSelfDeaf()`, and `setSelfMute()`. Direct Node sessions have no node pool or cross-node `migrate()` API.
+
+The `crossfade`, `fallbackSeeking`, `processingMode` and `sourceInfo` getters read native session
+state and return detached metadata objects where applicable. On a Discord session before connection
+creates native playback, they return `null`, `false`, `null` and `null`, respectively. Reading a
+disposed standalone playback session throws through the native binding. A disabled crossfade
+reports `null`; an enabled one reports `{ enabled: true, durationMs, prepareBeforeMs, curve }`.
+
+The client SDK uses these getters for embedded playback snapshots. In particular, `source` follows
+the promoted source, `processingMode` reports the active processing path and `fallbackSeeking`
+reports the effective boolean setting. Remote snapshots use the same contracts; older remote
+servers can omit `fallbackSeeking`.
 
 ## Crossfade event delivery
 

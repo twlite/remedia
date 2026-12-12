@@ -19,7 +19,12 @@ if ($LASTEXITCODE -ne 0) { throw 'vcpkg bootstrap failed' }
 $portFile = Join-Path $vcpkgRoot 'ports/ffmpeg/portfile.cmake'
 $audioOptions = (Get-Content (Join-Path $env:GITHUB_WORKSPACE '.github/native-deps/ffmpeg-audio-options.txt')) -join ' '
 $port = Get-Content -Raw $portFile
-# Reset the single local edit before applying it on a rerun.
+Copy-Item (Join-Path $env:GITHUB_WORKSPACE '.github/native-deps/ffmpeg-mp3-duration.patch') (Join-Path $vcpkgRoot 'ports/ffmpeg/remedia-mp3-duration.patch')
+if (!$port.Contains('        remedia-mp3-duration.patch')) {
+  if (!$port.Contains('    PATCHES')) { throw 'Pinned FFmpeg port has no patch list' }
+  $port = $port.Replace('    PATCHES', "    PATCHES`n        remedia-mp3-duration.patch")
+}
+# Reset the audio options before applying them on a rerun.
 $port = $port.Replace($audioOptions + ' --enable-pic', '--enable-pic')
 $port = $port.Replace('set(OPTIONS "--enable-pic', ('set(OPTIONS "' + $audioOptions + ' --enable-pic'))
 [IO.File]::WriteAllText($portFile, $port, [Text.UTF8Encoding]::new($false))

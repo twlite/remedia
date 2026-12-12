@@ -191,6 +191,7 @@ if [[ ! -f "$marker" || "$(cat "$marker")" != "$build_key" || ! -f "$prefix/lib/
   test "$(git -C "$source_dir" rev-parse HEAD)" = "$ffmpeg_commit"
   fi
   export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$source_dir" show -s --format=%ct HEAD 2>/dev/null || printf 0)}"
+  git -C "$source_dir" apply "$GITHUB_WORKSPACE/.github/native-deps/ffmpeg-mp3-duration.patch"
 openssl_source="$source_dir-openssl"
 if [[ -n "${REMEDIA_SOURCE_DIR:-}" ]]; then
   node "$GITHUB_WORKSPACE/.github/scripts/source-checkout.mjs" openssl "$openssl_source"

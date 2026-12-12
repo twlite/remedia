@@ -58,6 +58,17 @@ pub struct NativePlaybackPosition {
     pub played_ms: Option<f64>,
 }
 
+/// Effective crossfade settings read from the core playback session.
+#[napi(object)]
+pub struct NativeCrossfadeConfig {
+    /// Overlap length in milliseconds.
+    pub duration_ms: u32,
+    /// Preparation lead before overlap, in milliseconds.
+    pub prepare_before_ms: u32,
+    /// Mixing curve, either `equalPower` or `adaptive`.
+    pub curve: String,
+}
+
 #[napi(object)]
 pub struct NativeDiagnosticField {
     pub kind: String,

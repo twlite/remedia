@@ -23,6 +23,48 @@ afterAll(async () => {
   await fixture?.cleanup();
 });
 
+test.each([
+  ['generated-tone-xing.mp3', 313.469388],
+  ['generated-tone.mp3', null],
+  ['ffmpeg-opus-silent-lead.webm', 1808],
+  ['ffmpeg-opus-abrupt-start.ogg', null],
+] as const)(
+  'preserves available duration through a binary Readable: %s',
+  async (name, durationMs) => {
+    const bytes = await readFile(
+      new URL(`../../../crates/remedia-core/tests/fixtures/${name}`, import.meta.url),
+    );
+    const source = Readable.from(
+      (async function* () {
+        for (let offset = 0; offset < bytes.length; offset += 113) {
+          yield bytes.subarray(offset, offset + 113);
+        }
+      })(),
+      { objectMode: false, highWaterMark: 256 },
+    );
+    const remedia = await Remedia.create();
+    const playback = remedia.createPlaybackSession();
+    playback.configureCrossfade({ enabled: true, durationMs: 1000 });
+    const preparations: number[] = [];
+    playback.on('prepareRequested', (event) => preparations.push(event.generation));
+
+    try {
+      const info = await playback.play({ stream: source });
+      if (durationMs === null) assert.equal(info.durationMs, null);
+      else assert.ok(Math.abs(info.durationMs! - durationMs) < 0.01);
+      assert.equal(await playback.wait(), 'completed');
+      assert.equal(playback.state, 'completed');
+      assert.equal(playback.durationMs, info.durationMs);
+      assert.ok(playback.position.submittedMs > 0);
+      if (durationMs === null) assert.deepEqual(preparations, []);
+      assert.equal(source.listenerCount('readable'), 0);
+    } finally {
+      await playback.dispose();
+      await remedia.close();
+    }
+  },
+);
+
 test('plays a local file and reports metadata and completion', async () => {
   const remedia = await Remedia.create();
   const playback = remedia.createPlaybackSession();

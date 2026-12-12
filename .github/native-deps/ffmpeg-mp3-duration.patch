@@ -1,0 +1,10 @@
+diff --git a/libavformat/mp3dec.c b/libavformat/mp3dec.c
+--- a/libavformat/mp3dec.c
++++ b/libavformat/mp3dec.c
+@@ -174,5 +174,5 @@ static void mp3_parse_info_tag(AVFormatContext *s, AVStream *st,
+     MP3DecContext *mp3 = s->priv_data;
+     static const int64_t xing_offtbl[2][2] = {{32, 17}, {17,9}};
+-    uint64_t fsize = avio_size(s->pb);
++    int64_t fsize = avio_size(s->pb);
+     int64_t pos = avio_tell(s->pb);
+     fsize = fsize >= pos ? fsize - pos : 0;

@@ -95,7 +95,12 @@ test('Windows FFmpeg port patch writes literal files without provider-specific p
     mkdirSync(join(directory, 'ports/ffmpeg'), { recursive: true });
     mkdirSync(join(directory, '.github/native-deps'), { recursive: true });
     const portFile = join(directory, 'ports/ffmpeg/portfile.cmake');
-    const original = 'set(OPTIONS "--enable-pic --disable-doc")\n';
+    const original =
+      '    PATCHES\n        existing.patch\nset(OPTIONS "--enable-pic --disable-doc")\n';
+    writeFileSync(
+      join(directory, '.github/native-deps/ffmpeg-mp3-duration.patch'),
+      readFileSync('.github/native-deps/ffmpeg-mp3-duration.patch'),
+    );
     writeFileSync(
       join(directory, '.github/native-deps/ffmpeg-audio-options.txt'),
       '--disable-decoders\n--enable-decoder=aac,mp3\n',
@@ -114,7 +119,7 @@ test('Windows FFmpeg port patch writes literal files without provider-specific p
       assert.equal(result.status, 0, result.stderr);
       assert.equal(
         readFileSync(portFile, 'utf8'),
-        'set(OPTIONS "--disable-decoders --enable-decoder=aac,mp3 --enable-pic --disable-doc")\n',
+        '    PATCHES\n        remedia-mp3-duration.patch\n        existing.patch\nset(OPTIONS "--disable-decoders --enable-decoder=aac,mp3 --enable-pic --disable-doc")\n',
       );
     }
   } finally {

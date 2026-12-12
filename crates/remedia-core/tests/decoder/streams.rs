@@ -1,6 +1,52 @@
 use super::*;
 
 #[test]
+fn forward_only_encoded_inputs_preserve_discoverable_duration() {
+    for (bytes, expected_ms) in [
+        (
+            include_bytes!("../fixtures/generated-tone-xing.mp3").as_slice(),
+            Some(313_u128),
+        ),
+        (
+            include_bytes!("../fixtures/generated-tone.mp3").as_slice(),
+            None,
+        ),
+        (
+            include_bytes!("../fixtures/ffmpeg-opus-silent-lead.webm").as_slice(),
+            Some(1808),
+        ),
+        (
+            include_bytes!("../fixtures/ffmpeg-opus-abrupt-start.ogg").as_slice(),
+            None,
+        ),
+    ] {
+        let seekable = AudioDecoder::open(InputSource::bytes(bytes.to_vec())).unwrap();
+        assert!(seekable.info().duration.is_some());
+
+        let (source, writer) = InputSource::byte_stream(257).unwrap();
+        let producer = thread::spawn(move || {
+            for chunk in bytes.chunks(113) {
+                writer.write(chunk).unwrap();
+                assert!(writer.pending_bytes() <= 257);
+            }
+            writer.finish().unwrap();
+        });
+
+        let mut decoder = AudioDecoder::open(source).unwrap();
+        assert_eq!(
+            decoder.info().duration.map(|value| value.as_millis()),
+            expected_ms
+        );
+        assert!(frame_count(&collect_frames(&mut decoder)) > 0);
+        assert_eq!(
+            decoder.info().duration.map(|value| value.as_millis()),
+            expected_ms
+        );
+        producer.join().unwrap();
+    }
+}
+
+#[test]
 fn streams_irregular_chunks_and_clean_eof_into_ffmpeg_incrementally() {
     let bytes = pcm16_wave(48_000, &[vec![2048; 12_345]]);
     let (source, writer) = InputSource::byte_stream(257).unwrap();
