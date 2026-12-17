@@ -74,7 +74,32 @@ jobs:
           arch: ${{ inputs.target == 'aarch64-pc-windows-msvc' && 'arm64' || 'x64' }}
       - name: Install macOS build tools
         if: inputs.os == 'macos'
-        run: brew install pkg-config nasm llvm@19
+        timeout-minutes: 10
+        shell: bash
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_UPGRADE: '1'
+        run: |
+          command -v pkg-config >/dev/null || brew install --force-bottle pkg-config
+          command -v nasm >/dev/null || brew install --force-bottle nasm
+          pkg-config --version
+          nasm -v
+
+          # Bindgen only needs libclang, not a separate LLVM toolchain.
+          developer_dir="$(xcode-select -p)"
+          libclang="$developer_dir/Toolchains/XcodeDefault.xctoolchain/usr/lib"
+          if [[ ! -f "$libclang/libclang.dylib" ]]; then
+            libclang="$developer_dir/usr/lib"
+          fi
+          if [[ ! -f "$libclang/libclang.dylib" ]]; then
+            libclang="$(brew --prefix llvm@19)/lib"
+            if [[ ! -f "$libclang/libclang.dylib" ]]; then
+              brew install --force-bottle llvm@19
+            fi
+          fi
+          test -f "$libclang/libclang.dylib"
+          echo "Using libclang: $libclang/libclang.dylib"
+          echo "LIBCLANG_PATH=$libclang" >> "$GITHUB_ENV"
 
       - name: Install Windows build-time libclang
         if: inputs.os == 'windows'
@@ -143,9 +168,7 @@ jobs:
         if: inputs.os != 'windows'
         shell: bash
         run: |
-          if [ "${{ inputs.os }}" = macos ]; then
-            echo "LIBCLANG_PATH=$(brew --prefix llvm@19)/lib" >> "$GITHUB_ENV"
-          else
+          if [ "${{ inputs.os }}" = linux ]; then
             echo "LIBCLANG_PATH=$(dirname "$(find /usr/lib/llvm-* -name libclang.so -print -quit)")" >> "$GITHUB_ENV"
           fi
           bash .github/scripts/build-ffmpeg-static.sh
