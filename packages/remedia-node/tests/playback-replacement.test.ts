@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { Readable } from 'node:stream';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Remedia } from '../lib/index.js';
@@ -181,10 +182,16 @@ it("a late observer does not detach the replacement's abort signal", async () =>
 
   delayed.release();
   await settle();
-  controller.abort();
+  expect(session.state).toBe('playing');
+  expect(events.stopped).toEqual([1]);
 
-  await waitFor(() => (session.state === 'stopped' ? true : undefined), 10_000);
-  expect(events.stopped).toContain(2);
+  // Native state can become stopped before the generation observer emits its event.
+  const stopped = once(session, 'playbackStopped');
+  controller.abort();
+  await stopped;
+
+  expect(session.state).toBe('stopped');
+  expect(events.stopped).toEqual([1, 2]);
 });
 
 it("aborting the previous playback's signal cannot stop its replacement", async () => {
