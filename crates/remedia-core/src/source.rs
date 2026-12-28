@@ -83,7 +83,19 @@ impl InputSource {
     pub fn byte_stream(
         max_pending_bytes: usize,
     ) -> Result<(Self, ByteStreamWriter), ByteStreamError> {
-        let (source, writer) = ByteStreamWriter::new_pair(max_pending_bytes)?;
+        Self::byte_stream_with_duration(max_pending_bytes, None)
+    }
+
+    /// Like [`Self::byte_stream`], with a fallback total audio duration for
+    /// probing, playback and staging when the encoded headers lack one.
+    /// Use `None` for live or unknown-length inputs. Zero is ignored.
+    /// The hint affects scheduling but does not limit reads or enable seeking backwards.
+    pub fn byte_stream_with_duration(
+        max_pending_bytes: usize,
+        duration_hint: Option<std::time::Duration>,
+    ) -> Result<(Self, ByteStreamWriter), ByteStreamError> {
+        let (mut source, writer) = ByteStreamWriter::new_pair(max_pending_bytes)?;
+        source.duration_hint = duration_hint.filter(|duration| !duration.is_zero());
         Ok((Self::ByteStream(source), writer))
     }
 

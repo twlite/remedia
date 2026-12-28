@@ -26,7 +26,7 @@ it.each(['equalPower', 'adaptive'] as const)(
       const input = Readable.from([makeWave(10)]);
       const ready = once(session, 'stageReady');
       await session.stageNext(
-        { stream: input },
+        { stream: input, durationHintMs: 10000 },
         { entryId: 'second', queueRevision: 1, customMetadata: { entry: 'second' } },
       );
       await ready;
@@ -47,6 +47,8 @@ it.each(['equalPower', 'adaptive'] as const)(
         entryId: 'second',
       });
       expect(events[1]?.customMetadata).toEqual({ entry: 'second' });
+      expect(session.durationMs).toBe(10000);
+      expect(session.sourceInfo?.durationMs).toBe(10000);
       expect(held.requests).toBe(1);
       expect(input.listenerCount('readable')).toBe(0);
     } finally {

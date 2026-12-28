@@ -47,6 +47,25 @@ fn forward_only_encoded_inputs_preserve_discoverable_duration() {
 }
 
 #[test]
+fn byte_stream_hint_is_playable_time_and_does_not_truncate_decoding() {
+    let bytes = include_bytes!("../fixtures/ffmpeg-opus-abrupt-start.ogg");
+    let mut counts = Vec::new();
+    for hint in [Duration::ZERO, Duration::from_millis(100)] {
+        let (source, writer) =
+            InputSource::byte_stream_with_duration(bytes.len(), Some(hint)).unwrap();
+        writer.write(bytes).unwrap();
+        writer.finish().unwrap();
+
+        let mut decoder = AudioDecoder::open(source).unwrap();
+        // The caller already accounted for Opus pre-skip.
+        assert_eq!(decoder.info().duration, (!hint.is_zero()).then_some(hint));
+        counts.push(frame_count(&collect_frames(&mut decoder)));
+    }
+    assert!(counts[0] > 4800);
+    assert_eq!(counts[0], counts[1]);
+}
+
+#[test]
 fn streams_irregular_chunks_and_clean_eof_into_ffmpeg_incrementally() {
     let bytes = pcm16_wave(48_000, &[vec![2048; 12_345]]);
     let (source, writer) = InputSource::byte_stream(257).unwrap();

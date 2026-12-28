@@ -81,8 +81,23 @@ Some inputs need more information. An MP3 without a frame-count header may need 
 size for a bitrate estimate. An Ogg stream may need its final granule position. A generic Readable
 provides neither a reliable total byte size nor random access to the end. Remedia does not infer
 size from buffered bytes, a stream's path, or properties on an upstream HTTP response. Transforms
-can change the size, and queued bytes do not describe the complete source. In those cases
-`durationMs` remains `null`.
+can change the size, and queued bytes do not describe the complete source. Without another source of timing information, `durationMs` remains `null`.
+
+If the producer knows the total playable length of this exact stream, pass it on the source:
+
+```ts
+const info = await playback.play({ stream, durationHintMs: 213000 });
+console.log(info.durationMs);
+```
+
+`play()`, `stageNext()` and `probe()` accept the same optional `durationHintMs` on binary
+Readables. Invalid values reject before reading the stream. Use a positive safe integer in
+milliseconds, excluding any codec padding. The decoder prefers stream or container duration
+and uses the hint only when neither is available. The result appears in source information
+and drives end-based scheduling, including after promotion. A wrong hint can start a fade
+early or miss it entirely. It does not make the input seekable or change when the producer
+signals EOF. Omit it for live or unknown-length streams. Use matching client and native
+packages with hint support.
 
 The bundled FFmpeg build fixes a signed-size check that otherwise discards valid MP3 Xing
 durations on non-seekable inputs. This fix needs a rebuilt native addon or server; TypeScript-only
@@ -99,7 +114,7 @@ Playback completes normally at EOF. Existing read-ahead and compressed-packet hi
 and do not retain a full outgoing fade window. EOF can therefore arrive after most of the final
 audio has already been submitted. Supporting an EOF-based overlap would require a separate design
 for outgoing buffering and its latency, cancellation and passthrough trade-offs. Remedia does not
-read an entire track or ask for application duration hints to hide this limitation.
+read an entire track to discover its duration.
 
 ### Backpressure and memory
 

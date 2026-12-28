@@ -112,7 +112,7 @@ export class Remedia extends RemediaEventEmitter<RemediaLifecycleEvents> {
     try {
       const nativeSource =
         'stream' in source
-          ? (input = createReadableInput(this.#native, source.stream)).source
+          ? (input = createReadableInput(this.#native, source.stream, source.durationHintMs)).source
           : toNativeSource(source);
       const info = await this.#native.probe(id, nativeSource, timeoutMs);
       controller.signal.throwIfAborted();

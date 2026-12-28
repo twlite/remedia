@@ -65,6 +65,23 @@ test.each([
   },
 );
 
+test('probe validates a Readable duration hint before consuming input', async () => {
+  const remedia = await Remedia.create();
+  const bytes = await readFile(
+    new URL('../../../crates/remedia-core/tests/fixtures/generated-tone.mp3', import.meta.url),
+  );
+  const stream = Readable.from([bytes], { objectMode: false });
+  try {
+    for (const durationHintMs of [0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1]) {
+      await assert.rejects(remedia.probe({ stream, durationHintMs }), /durationHintMs/);
+    }
+    assert.equal(stream.readableDidRead, false);
+    assert.equal((await remedia.probe({ stream, durationHintMs: 313 })).durationMs, 313);
+  } finally {
+    await remedia.close();
+  }
+});
+
 test('plays a local file and reports metadata and completion', async () => {
   const remedia = await Remedia.create();
   const playback = remedia.createPlaybackSession();

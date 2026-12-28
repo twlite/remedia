@@ -369,7 +369,7 @@ export class PlaybackSession<Metadata = unknown> extends RemediaEventEmitter<
     let input: ReadableInputHandle | undefined;
     const nativeSource =
       'stream' in source
-        ? (input = createReadableInput(this.#native, source.stream)).source
+        ? (input = createReadableInput(this.#native, source.stream, source.durationHintMs)).source
         : toNativeSource(source);
     const key = stageKey({
       generation: expectedGeneration,
@@ -653,7 +653,7 @@ export class PlaybackSession<Metadata = unknown> extends RemediaEventEmitter<
 
       let nativeSource: NativeMediaSource;
       if ('stream' in source) {
-        input = createReadableInput(this.#native, source.stream);
+        input = createReadableInput(this.#native, source.stream, source.durationHintMs);
         run.input = input;
         nativeSource = input.source;
         this.#input = input;

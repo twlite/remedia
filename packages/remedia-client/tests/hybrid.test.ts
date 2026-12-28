@@ -1,10 +1,15 @@
 import { EventEmitter, once } from 'node:events';
-import { PassThrough } from 'node:stream';
+import { readFile } from 'node:fs/promises';
+import { PassThrough, Readable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import { NativeRemedia } from '../../remedia-node/native.js';
 import { EmbeddedNodeAdapter } from '../lib/embedded-node.js';
 import { PlaybackSessionEvents, RemediaClient } from '../lib/index.js';
-import type { DiscordSessionOptions, RemediaClientEvents } from '../lib/types.js';
+import type {
+  DiscordGatewaySend,
+  DiscordSessionOptions,
+  RemediaClientEvents,
+} from '../lib/types.js';
 import type { GuildBackend } from '../lib/adapters.js';
 import { FakeServerNode } from './helpers.js';
 
@@ -58,6 +63,61 @@ describe('hybrid embedded and remote node pool', () => {
       }
     },
   );
+
+  it('requests preparation only for known Readable durations through the public session', async () => {
+    const restore = mockVoiceTransport();
+    const userId = '100000000000000001';
+    const client: RemediaClient = await RemediaClient.create({
+      botUserId: userId,
+      nodes: [{ id: 'local', type: 'embedded' }],
+      send: mockGateway((packet) => client.receive(packet)),
+    });
+
+    try {
+      const crossfade = {
+        enabled: true,
+        durationMs: 5000,
+        prepareBeforeMs: 30000,
+        curve: 'equalPower',
+      } as const;
+      const session = client.createDiscordSession({
+        guildId: '200000000000000001',
+        channelId: '300000000000000001',
+        userId,
+        crossfade,
+      });
+      await session.connect();
+      const requests: number[] = [];
+      session.on('prepareRequested', ({ generation }) => {
+        if (session.snapshot.crossfade?.enabled) requests.push(generation);
+      });
+
+      for (const [file, hint, expected] of [
+        ['generated-tone-xing.mp3', 999, 313.469388],
+        ['generated-tone.mp3', 313, 313],
+        ['generated-tone.mp3', undefined, null],
+      ] as const) {
+        const bytes = await readFile(
+          new URL(`../../../crates/remedia-core/tests/fixtures/${file}`, import.meta.url),
+        );
+        const stream = Readable.from([bytes], { objectMode: false });
+        const completed = once(session, 'playbackCompleted');
+        const info = await session.play(
+          hint === undefined ? { stream } : { stream, durationHintMs: hint },
+        );
+        await completed;
+        if (expected === null) expect(info.durationMs).toBeNull();
+        else expect(info.durationMs).toBeCloseTo(expected);
+        expect(session.snapshot.crossfade).toEqual(crossfade);
+        expect(session.snapshot.source?.durationMs).toBe(info.durationMs);
+        expect(session.snapshot.durationMs).toBe(info.durationMs);
+      }
+      expect(requests).toEqual([1, 2]);
+    } finally {
+      await client.close();
+      restore();
+    }
+  });
 
   it('stages from an embedded prepareRequested snapshot and observes native promotion', async () => {
     const restore = mockVoiceTransport();
@@ -365,35 +425,39 @@ function mockVoiceTransport(): () => void {
   return () => vi.restoreAllMocks();
 }
 
+function mockGateway(receive: (packet: unknown) => void): DiscordGatewaySend {
+  return (guildId, payload) => {
+    if (payload.d.channel_id === null) return;
+    queueMicrotask(() => {
+      receive({
+        op: 0,
+        t: 'VOICE_STATE_UPDATE',
+        s: 1,
+        d: {
+          guild_id: guildId,
+          channel_id: payload.d.channel_id,
+          user_id: '100000000000000001',
+          session_id: 'test-voice',
+        },
+      });
+      receive({
+        op: 0,
+        t: 'VOICE_SERVER_UPDATE',
+        s: 2,
+        d: {
+          guild_id: guildId,
+          token: 'test-token',
+          endpoint: 'voice.example.test',
+        },
+      });
+    });
+  };
+}
+
 function embeddedNode(): EmbeddedNodeAdapter {
   const node = new EmbeddedNodeAdapter(
     { id: 'embedded' },
-    (guildId, payload) => {
-      if (payload.d.channel_id === null) return;
-      queueMicrotask(() => {
-        node.receive({
-          op: 0,
-          t: 'VOICE_STATE_UPDATE',
-          s: 1,
-          d: {
-            guild_id: guildId,
-            channel_id: payload.d.channel_id,
-            user_id: '100000000000000001',
-            session_id: 'test-voice',
-          },
-        });
-        node.receive({
-          op: 0,
-          t: 'VOICE_SERVER_UPDATE',
-          s: 2,
-          d: {
-            guild_id: guildId,
-            token: 'test-token',
-            endpoint: 'voice.example.test',
-          },
-        });
-      });
-    },
+    mockGateway((packet) => node.receive(packet)),
     () => {},
   );
   return node;
@@ -457,8 +521,6 @@ it('delegates disposable probes to the embedded engine without guild assignments
     send: () => undefined,
   });
   try {
-    const { readFile } = await import('node:fs/promises');
-    const { Readable } = await import('node:stream');
     const bytes = await readFile(
       new URL('../../../crates/remedia-core/tests/fixtures/generated-tone.mp3', import.meta.url),
     );

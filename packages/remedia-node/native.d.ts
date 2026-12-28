@@ -62,8 +62,13 @@ export declare class NativeRemedia {
   disconnectVoice(voiceId: string): Promise<void>
   /** Forget a voice session after its transport has been disconnected. */
   releaseVoiceSession(voiceId: string): void
-  /** Create a bounded native byte input for one Node.js Readable producer. */
-  createByteStream(): string
+  /**
+   * Create a bounded native byte input for one Node.js Readable producer.
+   * @param durationHintMs - Optional total playable milliseconds, used only if media duration is unknown.
+   * @returns The stream ID for writes and source selection.
+   * @throws If the engine is closed or the hint is not a positive safe integer.
+   */
+  createByteStream(durationHintMs?: number | undefined | null): string
   /**
    * Copy one Node buffer into the native-owned bounded input, applying
    * backpressure when the decoder has not consumed enough pending bytes.

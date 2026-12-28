@@ -35,6 +35,7 @@ pub enum ByteStreamError {
 pub struct ByteStreamInput {
     inner: Arc<QueueInner>,
     release: Arc<ConsumerRelease>,
+    pub(crate) duration_hint: Option<std::time::Duration>,
 }
 
 /// Closes the consumer side once the last input or reader handle is gone.
@@ -156,6 +157,7 @@ impl ByteStreamWriter {
         });
         Ok((
             ByteStreamInput {
+                duration_hint: None,
                 release: Arc::new(ConsumerRelease(Arc::clone(&inner))),
                 inner: Arc::clone(&inner),
             },

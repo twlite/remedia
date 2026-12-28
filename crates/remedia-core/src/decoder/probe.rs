@@ -45,7 +45,7 @@ pub fn probe(source: InputSource, options: ProbeOptions) -> Result<AudioStreamIn
         })
         .map_err(|error| DecoderError::OpenInput(error.to_string()))?;
     let result = input::open(&source, options.timeout, options.cancellation.clone())
-        .and_then(|input| inspect_audio(&input));
+        .and_then(|input| inspect_audio(&input, &source));
     let _ = done.send(());
     let timed_out = timer.join().unwrap_or(false);
     if timed_out {

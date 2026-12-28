@@ -30,6 +30,11 @@ Remote nodes must advertise `capabilities.crossfade.available`. The operator mus
 
 With defaults, preparation is requested about 35 seconds before a known-duration source ends. Unknown-duration sources do not get an end-based preparation request.
 
+For embedded Readables, pass a known total length as `await session.play({ stream, durationHintMs: 213000 })`
+when the encoded stream lacks duration metadata. Pass the next track's own hint on its
+`stageNext()` source too. Queue metadata in `customMetadata` stays in JavaScript and does
+not affect native scheduling. See [duration and crossfade](/docs/node/inputs#duration-and-crossfade).
+
 ## Choose a curve
 
 `equalPower` applies fixed equal-power gains and is the default. `adaptive` starts from the same gains and adds
