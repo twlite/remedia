@@ -114,7 +114,7 @@ impl AudioPacketReader {
         let codec_parameters = parameters.clone();
         let (sample_rate, channels, _, _, initial_padding, trailing_padding) =
             codec_parameter_metadata(&codec_parameters);
-        let info = inspect_audio(&input)?;
+        let info = inspect_audio(&input, &source)?;
         let stream_start_sample = timestamp_to_output_sample(
             (stream_start_time != ffmpeg::ffi::AV_NOPTS_VALUE).then_some(stream_start_time),
             stream_time_base,

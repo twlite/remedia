@@ -28,6 +28,8 @@ export type MediaSource =
        * Remedia does not destroy the caller-owned stream.
        */
       stream: Readable;
+      /** Total playable milliseconds (positive safe integer) if headers lack duration. Omit for live or unknown-length streams. */
+      durationHintMs?: number;
     };
 
 /** Internal bounded byte-stream input and cancellation handle owned by a playback wrapper. */
@@ -63,10 +65,16 @@ export function toNativeSource(
  * Start a bounded native input pump for a caller-owned binary Readable.
  * @param native - Owning native engine instance; its resources must outlive this wrapper.
  * @param stream - Caller-owned binary Readable to consume with bounded native backpressure.
+ * @param durationHintMs - Optional fallback total audio duration in whole milliseconds.
+ * @throws If the supplied duration is not a positive safe integer.
  * @returns Native stream source and an idempotent cancellation handle.
  */
-export function createReadableInput(native: NativeRemedia, stream: Readable): ReadableInputHandle {
-  const streamId = native.createByteStream();
+export function createReadableInput(
+  native: NativeRemedia,
+  stream: Readable,
+  durationHintMs?: number,
+): ReadableInputHandle {
+  const streamId = native.createByteStream(durationHintMs);
   const cancellation = new AbortController();
   const pump = pumpReadable(native, streamId, stream, cancellation.signal);
   let cleanup: Promise<void> | undefined;

@@ -124,6 +124,12 @@ producer.join().expect("producer thread panicked")?;
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
+When a producer knows the total playable audio duration, it can instead call
+`InputSource::byte_stream_with_duration(512 * 1024, Some(std::time::Duration::from_secs(213)))`.
+The same capacity rules apply. Probing and playback (including staged sources) use the hint
+only if the encoded media lacks a duration. Zero and `None` leave the duration unknown in
+that case. An inaccurate duration can mistime a crossfade. Use `byte_stream` for live sources.
+
 An async producer can await `writer.closed_async()` to learn when its decoder has
 closed, the writer has been cancelled, or the producer has finished or failed.
 The future uses a wake notification rather than polling and can be dropped safely.

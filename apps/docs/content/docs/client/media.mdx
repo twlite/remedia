@@ -21,6 +21,11 @@ Buffer and Readable sources are never uploaded to a remote node. If a guild is a
 node, they are rejected with `UnsupportedMediaSourceError`. Pin the guild to an embedded node with
 `nodeId` instead.
 
+If your application knows a Readable's total playable length, supply it on the source
+as `{ stream, durationHintMs: 213000 }` for embedded playback, staging or probing.
+The optional hint must be a positive safe integer in milliseconds. Media headers take
+precedence. Omit it for live or unknown-length audio. See [Readable duration and crossfade](/docs/node/inputs#duration-and-crossfade).
+
 ## Filters and volume
 
 Direct URL sources can include HTTP request headers. The same source works with embedded and remote nodes:

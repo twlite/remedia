@@ -1,6 +1,9 @@
 use super::*;
 
-pub(super) fn inspect_audio(input: &OpenedInput) -> Result<AudioStreamInfo, DecoderError> {
+pub(super) fn inspect_audio(
+    input: &OpenedInput,
+    source: &InputSource,
+) -> Result<AudioStreamInfo, DecoderError> {
     let stream = input
         .streams()
         .best(ffmpeg::media::Type::Audio)
@@ -36,6 +39,12 @@ pub(super) fn inspect_audio(input: &OpenedInput) -> Result<AudioStreamInfo, Deco
         duration = duration.map(|duration| {
             duration.saturating_sub(Duration::from_nanos(pre_skip * 1_000_000_000 / 48_000))
         });
+    }
+    // A caller supplies playable time, already excluding any codec padding.
+    if duration.is_none()
+        && let InputSource::ByteStream(stream) = source
+    {
+        duration = stream.duration_hint;
     }
     let info = AudioStreamInfo {
         stream_index,

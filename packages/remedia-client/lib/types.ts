@@ -219,6 +219,8 @@ export type MediaSource =
        * Caller-owned binary Readable, consumed with bounded backpressure in embedded mode; Remedia does not destroy it.
        */
       stream: Readable;
+      /** Total playable milliseconds (positive safe integer) if headers lack duration. Omit for live or unknown-length streams. */
+      durationHintMs?: number;
     };
 
 /**
